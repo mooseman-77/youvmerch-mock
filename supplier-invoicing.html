@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Supplier Invoicing · YouVMerch Mock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="page">
+    <h1 class="title">supplier invoicing</h1>
+
+    <section class="card invoice-card">
+      <div class="table-wrap">
+        <table class="invoice-table">
+          <thead>
+            <tr>
+              <th>PO</th>
+              <th>Units</th>
+              <th># of locations</th>
+              <th>Colors per location</th>
+              <th>Print price</th>
+              <th>Setup cost</th>
+              <th>Total</th>
+              <th>Supplier approval</th>
+              <th>YouVMerch approval</th>
+              <th><span class="visually-hidden">Remove</span></th>
+            </tr>
+          </thead>
+          <tbody id="invoice-rows"></tbody>
+          <tfoot>
+            <tr>
+              <td colspan="6" class="grand-label">Grand total</td>
+              <td class="total" id="grand-total">$0.00</td>
+              <td colspan="3"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <button type="button" class="add-btn" id="add-row">+ Add row</button>
+    </section>
+
+    <section class="card invoice-card ledger">
+      <header class="bucket-head">
+        <h2>Weekly invoice due</h2>
+        <span class="ledger-week" id="ledger-week"></span>
+      </header>
+      <p class="bucket-rule">Rows approved by both the supplier and YouVMerch</p>
+      <table class="invoice-table ledger-table">
+        <thead>
+          <tr>
+            <th>PO</th>
+            <th>Units</th>
+            <th class="total">Amount</th>
+          </tr>
+        </thead>
+        <tbody id="ledger-rows"></tbody>
+        <tfoot>
+          <tr>
+            <td colspan="2" class="grand-label">Total due</td>
+            <td class="total" id="ledger-total">$0.00</td>
+          </tr>
+        </tfoot>
+      </table>
+    </section>
+
+    <nav class="menu">
+      <ul>
+        <li><a href="index.html">&larr; Back</a></li>
+      </ul>
+    </nav>
+  </main>
+
+  <script>
+    const MAX_LOCATIONS = 8;
+    const tbody = document.getElementById('invoice-rows');
+    const money = (n) => '$' + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    const num = (input) => parseFloat(input.value) || 0;
+
+    function makeInput(type, value, label, extra = {}) {
+      const input = document.createElement('input');
+      input.type = type;
+      input.value = value ?? '';
+      input.setAttribute('aria-label', label);
+      Object.assign(input, extra);
+      return input;
+    }
+
+    // Draw one "colors" box per location, keeping any values already typed.
+    function renderColorCells(cell, count, values = []) {
+      const existing = [...cell.querySelectorAll('input')].map((i) => i.value);
+      cell.innerHTML = '';
+      const wrap = document.createElement('div');
+      wrap.className = 'color-cells';
+      for (let i = 0; i < count; i++) {
+        wrap.append(makeInput('number', values[i] ?? existing[i] ?? '', `Colors for location ${i + 1}`, {
+          min: 0, step: 1, placeholder: `L${i + 1}`,
+        }));
+      }
+      cell.append(wrap);
+    }
+
+    // Show the current week (Mon–Sun) on the ledger.
+    (function setWeekLabel() {
+      const today = new Date();
+      const monday = new Date(today);
+      monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+      const sunday = new Date(monday);
+      sunday.setDate(monday.getDate() + 6);
+      const fmt = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      document.getElementById('ledger-week').textContent = `Week of ${fmt(monday)} – ${fmt(sunday)}`;
+    })();
+
+    function makeApproveBtn(label, approved) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'source-btn approve-btn';
+      btn.setAttribute('aria-label', label);
+      const set = (on) => {
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-pressed', on);
+        btn.textContent = on ? 'Approved ✓' : 'Approve';
+      };
+      set(!!approved);
+      btn.addEventListener('click', () => {
+        set(btn.getAttribute('aria-pressed') !== 'true');
+        updateTotals();
+      });
+      return btn;
+    }
+
+    function updateTotals() {
+      let grand = 0;
+      let due = 0;
+      const ledger = document.getElementById('ledger-rows');
+      ledger.innerHTML = '';
+
+      tbody.querySelectorAll('tr').forEach((tr) => {
+        const units = num(tr.querySelector('.units'));
+        const price = num(tr.querySelector('.price'));
+        const setup = num(tr.querySelector('.setup'));
+        const total = units * price + setup;
+        tr.querySelector('.total').textContent = money(total);
+        grand += total;
+
+        const approved = [...tr.querySelectorAll('.approve-btn')]
+          .every((b) => b.getAttribute('aria-pressed') === 'true');
+        tr.classList.toggle('is-approved', approved);
+
+        if (approved) {
+          due += total;
+          const row = document.createElement('tr');
+          [tr.querySelector('input').value || '—', units, money(total)].forEach((text, i) => {
+            const td = document.createElement('td');
+            td.textContent = text;
+            if (i === 2) td.className = 'total';
+            row.append(td);
+          });
+          ledger.append(row);
+        }
+      });
+
+      if (!ledger.children.length) {
+        ledger.innerHTML = '<tr><td colspan="3" class="ledger-empty">No rows fully approved yet.</td></tr>';
+      }
+      document.getElementById('grand-total').textContent = money(grand);
+      document.getElementById('ledger-total').textContent = money(due);
+    }
+
+    function addRow(data = {}) {
+      const tr = document.createElement('tr');
+
+      const po = makeInput('text', data.po, 'PO');
+      const units = makeInput('number', data.units, 'Units', { min: 0, step: 1, className: 'units' });
+      const locations = makeInput('number', data.locations ?? 1, '# of locations', { min: 1, max: MAX_LOCATIONS, step: 1 });
+      const price = makeInput('number', data.price, 'Print price', { min: 0, step: 0.01, className: 'price' });
+      const setup = makeInput('number', data.setup, 'Setup cost', { min: 0, step: 0.01, className: 'setup' });
+
+      const colorsCell = document.createElement('td');
+      renderColorCells(colorsCell, data.locations ?? 1, data.colors);
+
+      locations.addEventListener('input', () => {
+        const n = Math.min(MAX_LOCATIONS, Math.max(1, Math.floor(num(locations)) || 1));
+        renderColorCells(colorsCell, n);
+      });
+
+      const totalCell = document.createElement('td');
+      totalCell.className = 'total';
+
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'remove-btn';
+      remove.textContent = '×';
+      remove.setAttribute('aria-label', 'Remove row');
+      remove.addEventListener('click', () => { tr.remove(); updateTotals(); });
+
+      const cell = (el) => { const td = document.createElement('td'); td.append(el); return td; };
+      const supplierOk = makeApproveBtn('Supplier approval', data.supplier);
+      const youvOk = makeApproveBtn('YouVMerch approval', data.youv);
+
+      tr.append(cell(po), cell(units), cell(locations), colorsCell, cell(price), cell(setup), totalCell,
+        cell(supplierOk), cell(youvOk), cell(remove));
+      tr.addEventListener('input', updateTotals);
+      tbody.append(tr);
+      updateTotals();
+      return tr;
+    }
+
+    document.getElementById('add-row').addEventListener('click', () => {
+      addRow().querySelector('input').focus();
+    });
+
+    // Mock starting data
+    addRow({ po: 'PO-1041', units: 250, locations: 2, colors: [3, 1], price: 4.25, setup: 60, supplier: true, youv: true });
+    addRow({ po: 'PO-1042', units: 120, locations: 1, colors: [2], price: 3.10, setup: 30, supplier: true });
+    addRow({ po: 'PO-1043', units: 500, locations: 3, colors: [4, 2, 1], price: 5.75, setup: 90 });
+  </script>
+</body>
+</html>

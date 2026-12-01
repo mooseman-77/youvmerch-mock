@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Email History · YouVMerch Mock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=3">
+  <style>[hidden] { display: none !important; }</style>
+</head>
+<body>
+  <main class="page">
+    <h1 class="title">email history</h1>
+
+    <!-- Which day: opens on today -->
+    <div class="day-picker" aria-label="Day">
+      <button type="button" class="source-btn day-step" id="prev-day" aria-label="Previous day">&larr;</button>
+      <label class="day-field">
+        <span class="visually-hidden">Day</span>
+        <input type="date" id="day">
+      </label>
+      <button type="button" class="source-btn day-step" id="next-day" aria-label="Next day">&rarr;</button>
+      <button type="button" class="source-btn day-today" id="today-btn">Today</button>
+    </div>
+    <p class="day-summary" id="day-summary"></p>
+
+    <!-- One card per inbox, filled in below -->
+    <div class="history-grid" id="history"></div>
+
+    <nav class="menu">
+      <ul>
+        <li><a href="index.html">&larr; Back</a></li>
+      </ul>
+    </nav>
+  </main>
+
+  <script>
+    // ---- Mock data ----
+    // Our inboxes, and made-up people they emailed. The whole history is
+    // made up once, day by day from dataStart to today, so the same day
+    // always shows the same emails. Each person gets their emails in order
+    // (email 1, email 1 follow up, email 2, email 2 follow up), at least
+    // 3 days apart, all from the same inbox.
+    const inboxes = [
+      'mat@youvmerch.com',
+      'will@youvmerch.com',
+      'booking@youvmerch.com',
+      'hello@youvmerch.com',
+    ];
+    const titles = ['email 1', 'email 1 follow up', 'email 2', 'email 2 follow up'];
+    const dataStart = '2026-09-01';
+    const minGapDays = 3;
+
+    // About 900 made-up contacts, e.g. booking@neonharbor.example
+    const words1 = ['neon', 'lowtide', 'june', 'paper', 'saint', 'glass', 'velvet', 'quiet', 'north', 'golden',
+      'soft', 'red', 'wilde', 'silver', 'hollow', 'ghost', 'city', 'bright', 'wild', 'echo',
+      'blue', 'iron', 'lucky', 'midnight', 'paris', 'sugar', 'tiny', 'urban', 'violet', 'young'];
+    const words2 = ['harbor', 'kids', 'arcade', 'moons', 'ivory', 'canyon', 'static', 'riot', 'pines', 'coast',
+      'focus', 'lantern', 'moth', 'lakes', 'bones', 'orchard', 'kites', 'line', 'hearts', 'waves',
+      'club', 'drive', 'garden', 'motel', 'parade', 'radio', 'saints', 'signal', 'theory', 'tigers'];
+    const prefixes = ['booking', 'mgmt', 'hello', 'team', 'tour', 'info', 'manager', 'merch'];
+    const contacts = [];
+    words1.forEach((a, x) => words2.forEach((b, y) => {
+      contacts.push(`${prefixes[(x * 7 + y * 3) % prefixes.length]}@${a}${b}.example`);
+    }));
+
+    // A repeatable random number generator
+    function seeded(seed) {
+      let x = seed >>> 0;
+      return () => {
+        x = (x + 0x6D2B79F5) >>> 0;
+        let t = x;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function toText(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    const todayText = toText(new Date());
+
+    const byDay = {};    // '2026-11-30' -> [ [ {to, title}, ... ] per inbox ]
+    const byPerson = {}; // 'booking@neonharbor.example' -> [ {day, title, inbox}, ... ] oldest first
+    (function makeHistory() {
+      const progress = {}; // person -> { inbox, sent, lastDay (as a number of days) }
+      const d = new Date(dataStart + 'T12:00:00');
+      for (let n = 0; toText(d) <= todayText; n++, d.setDate(d.getDate() + 1)) {
+        const dayText = toText(d);
+        const weekend = d.getDay() === 0 || d.getDay() === 6;
+        const usedToday = new Set();
+        byDay[dayText] = inboxes.map((inbox, i) => {
+          const rand = seeded(Number(dayText.replaceAll('-', '')) * 7 + i);
+          const count = Math.floor(rand() * (weekend ? 3 : 8)) + (weekend ? 0 : 2);
+          // Follow-ups due from this inbox, and people never emailed yet
+          const due = Object.keys(progress).filter((p) => {
+            const st = progress[p];
+            return st.inbox === i && st.sent < titles.length && n - st.lastDay >= minGapDays && !usedToday.has(p);
+          });
+          const fresh = contacts.filter((p) => !progress[p] && !usedToday.has(p));
+          const out = [];
+          for (let k = 0; k < count; k++) {
+            const useDue = due.length && (rand() < 0.6 || !fresh.length);
+            const list = useDue ? due : fresh;
+            if (!list.length) break;
+            const to = list.splice(Math.floor(rand() * list.length), 1)[0];
+            const st = progress[to] || (progress[to] = { inbox: i, sent: 0, lastDay: n });
+            const title = titles[st.sent];
+            st.sent += 1;
+            st.lastDay = n;
+            usedToday.add(to);
+            out.push({ to, title });
+            (byPerson[to] = byPerson[to] || []).push({ day: dayText, title, inbox });
+          }
+          return out;
+        });
+      }
+    })();
+
+    function emailsFor(dayText, inboxIndex) {
+      return (byDay[dayText] || [])[inboxIndex] || [];
+    }
+
+    function niceDay(dayText) {
+      return new Date(dayText + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    // ---- Page ----
+    const dayInput = document.getElementById('day');
+    const history = document.getElementById('history');
+    const summary = document.getElementById('day-summary');
+
+    dayInput.value = todayText;
+    dayInput.min = dataStart;
+    dayInput.max = todayText;
+
+    function draw() {
+      const dayText = dayInput.value || todayText;
+      const day = new Date(dayText + 'T12:00:00');
+      const nice = day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+      document.getElementById('next-day').disabled = dayText >= todayText;
+      document.getElementById('today-btn').disabled = dayText === todayText;
+
+      let total = 0;
+      history.replaceChildren();
+      inboxes.forEach((inbox, i) => {
+        const emails = emailsFor(dayText, i);
+        total += emails.length;
+
+        const card = document.createElement('section');
+        card.className = 'card inbox-card';
+        const head = document.createElement('header');
+        head.className = 'bucket-head';
+        const h2 = document.createElement('h2');
+        h2.textContent = inbox;
+        const count = document.createElement('span');
+        count.className = 'bucket-count';
+        count.textContent = emails.length;
+        head.append(h2, count);
+        card.append(head);
+
+        if (emails.length === 0) {
+          const none = document.createElement('p');
+          none.className = 'ledger-empty';
+          none.textContent = 'No emails sent.';
+          card.append(none);
+        } else {
+          const table = document.createElement('table');
+          table.className = 'history-table';
+          table.innerHTML = '<thead><tr><th>Sent to</th><th>Email</th></tr></thead>';
+          const tbody = document.createElement('tbody');
+          emails.forEach((e, k) => {
+            // The row: a button with the address (click to open the history)
+            const tr = document.createElement('tr');
+            tr.className = 'sent-row';
+            const to = document.createElement('td');
+            const toggle = document.createElement('button');
+            toggle.type = 'button';
+            toggle.className = 'row-toggle';
+            toggle.setAttribute('aria-expanded', 'false');
+            const panelId = `past-${i}-${k}`;
+            toggle.setAttribute('aria-controls', panelId);
+            const caret = document.createElement('span');
+            caret.className = 'caret';
+            caret.setAttribute('aria-hidden', 'true');
+            const [name, domain] = e.to.split('@');
+            toggle.append(caret, name, document.createElement('wbr'), '@' + domain);
+            to.append(toggle);
+            const title = document.createElement('td');
+            title.textContent = e.title;
+            tr.append(to, title);
+
+            // The dropdown: every email ever sent to this person, oldest first
+            const past = document.createElement('tr');
+            past.className = 'past-row';
+            past.id = panelId;
+            past.hidden = true;
+            const cell = document.createElement('td');
+            cell.colSpan = 2;
+            const list = document.createElement('ol');
+            list.className = 'past-list';
+            (byPerson[e.to] || []).forEach((p) => {
+              const li = document.createElement('li');
+              if (p.day === dayText) li.className = 'is-current';
+              const when = document.createElement('span');
+              when.className = 'past-date';
+              when.textContent = niceDay(p.day);
+              const what = document.createElement('span');
+              what.className = 'past-title';
+              what.textContent = p.title;
+              li.append(when, what);
+              list.append(li);
+            });
+            cell.append(list);
+            past.append(cell);
+
+            toggle.addEventListener('click', () => {
+              const open = past.hidden;
+              past.hidden = !open;
+              toggle.setAttribute('aria-expanded', String(open));
+              tr.classList.toggle('is-open', open);
+            });
+            tbody.append(tr, past);
+          });
+          table.append(tbody);
+          card.append(table);
+        }
+        history.append(card);
+      });
+      summary.textContent = `${dayText === todayText ? 'Today, ' : ''}${nice} · ${total} email${total === 1 ? '' : 's'} sent`;
+    }
+
+    function step(days) {
+      const d = new Date((dayInput.value || todayText) + 'T12:00:00');
+      d.setDate(d.getDate() + days);
+      const next = toText(d);
+      dayInput.value = next > todayText ? todayText : next;
+      draw();
+    }
+
+    document.getElementById('prev-day').addEventListener('click', () => step(-1));
+    document.getElementById('next-day').addEventListener('click', () => step(1));
+    document.getElementById('today-btn').addEventListener('click', () => {
+      dayInput.value = todayText;
+      draw();
+    });
+    dayInput.addEventListener('change', draw);
+
+    draw();
+  </script>
+</body>
+</html>

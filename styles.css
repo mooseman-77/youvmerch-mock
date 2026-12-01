@@ -7,6 +7,8 @@
 
 * { box-sizing: border-box; }
 
+[hidden] { display: none !important; }
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -327,4 +329,533 @@ body {
   .bucket-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* Supplier invoicing */
+.invoice-card {
+  max-width: 72rem;
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.invoice-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.invoice-table th,
+.invoice-table td {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--ink);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.invoice-table th {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.invoice-table input {
+  min-width: 5rem;
+  padding: 0.45rem 0.5rem;
+}
+
+.invoice-table td:first-child input {
+  min-width: 7rem;
+}
+
+.color-cells {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.color-cells input {
+  width: 3.5rem;
+  min-width: 3.5rem;
+}
+
+.invoice-table .total {
+  font-weight: 700;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.invoice-table tfoot td {
+  border-bottom: none;
+}
+
+.grand-label {
+  text-align: right !important;
+  font-weight: 700;
+}
+
+.invoice-table .remove-btn {
+  height: 2.25rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+/* Approvals + weekly ledger */
+:root {
+  --approved: #c6f6c6;
+}
+
+.approve-btn {
+  white-space: nowrap;
+  padding: 0.45rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+.invoice-table tr.is-approved td {
+  background: var(--approved);
+}
+
+.ledger {
+  gap: 0.75rem;
+}
+
+.ledger-week {
+  font-size: 0.9rem;
+}
+
+.ledger-empty {
+  font-style: italic;
+}
+
+/* Lead gen sessions */
+.session-start {
+  align-items: center;
+  text-align: center;
+  gap: 1rem;
+  padding: 2.5rem 1.75rem;
+}
+
+.session-start h2 {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 500;
+}
+
+.session-start p {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.session-start .submit-btn {
+  width: 100%;
+  font-size: 1.1rem;
+  padding: 0.9rem;
+}
+
+.session-body {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: opacity 0.15s;
+}
+
+.session-body[hidden],
+.session-start[hidden],
+.session-bar[hidden] {
+  display: none;
+}
+
+.session-body.is-paused {
+  opacity: 0.35;
+}
+
+/* Stats: unique and recycled, today and this week, 2 by 2 */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem 1rem;
+}
+
+/* Session controls: a card under the working card */
+.session-controls {
+  align-items: stretch;
+  text-align: center;
+  gap: 1rem;
+  border-width: 2px;
+}
+
+.session-controls[hidden] {
+  display: none;
+}
+
+.session-time {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.session-label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  padding: 0.1rem 0.5rem;
+}
+
+.session-controls.is-paused .session-label {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.session-clock {
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.session-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.pause-btn,
+.end-btn {
+  font: inherit;
+  font-size: 1.25rem;
+  font-weight: 700;
+  padding: 1rem;
+  border: 2px solid var(--ink);
+  cursor: pointer;
+}
+
+.pause-btn {
+  color: var(--ink);
+  background: var(--bg);
+}
+
+.end-btn {
+  color: var(--bg);
+  background: var(--ink);
+}
+
+.pause-btn:hover {
+  color: var(--bg);
+  background: var(--ink);
+}
+
+.end-btn:hover {
+  color: var(--ink);
+  background: var(--bg);
+}
+
+.last-session {
+  font-size: 0.95rem;
+}
+
+/* Email history */
+.day-picker {
+  width: 100%;
+  max-width: 58rem;
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.day-picker .source-btn {
+  flex: none;
+}
+
+.day-step {
+  width: 3rem;
+}
+
+.day-today {
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+}
+
+.day-picker .source-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+.day-field input {
+  height: 100%;
+  font: inherit;
+  font-size: 1rem;
+  padding: 0.6rem 0.75rem;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--ink);
+  border-radius: 0;
+}
+
+.day-summary {
+  margin: 0 0 1.5rem;
+  font-size: 0.95rem;
+  text-align: center;
+}
+
+.history-grid {
+  width: 100%;
+  max-width: 58rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.history-grid .card {
+  max-width: none;
+  margin: 0;
+  gap: 0.75rem;
+}
+
+.inbox-card h2 {
+  overflow-wrap: anywhere;
+}
+
+.history-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.history-table th,
+.history-table td {
+  padding: 0.45rem 0;
+  text-align: left;
+  border-bottom: 1px solid var(--ink);
+  vertical-align: top;
+}
+
+.history-table th {
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.history-table td:first-child {
+  padding-right: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.history-table td:last-child,
+.history-table th:last-child {
+  white-space: nowrap;
+  text-align: right;
+}
+
+@media (max-width: 640px) {
+  .history-grid {
+    grid-template-columns: 1fr;
+  }
+  .day-picker {
+    flex-wrap: wrap;
+  }
+  .history-grid .card {
+    padding: 1.1rem 1rem;
+  }
+  .history-table {
+    font-size: 0.85rem;
+  }
+  /* Break long addresses at the @ rather than mid-word */
+  .history-table td:first-child {
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  .history-table td:first-child wbr {
+    display: inline;
+  }
+}
+
+/* Email history: each row opens a list of every email sent to that person */
+.row-toggle {
+  display: inline;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.row-toggle:hover {
+  text-decoration: underline;
+}
+
+.caret {
+  display: inline-block;
+  width: 1.1em;
+  transition: transform 0.15s;
+}
+
+.caret::before {
+  content: "\25B8";
+}
+
+.row-toggle[aria-expanded="true"] .caret {
+  transform: rotate(90deg);
+}
+
+.sent-row.is-open td {
+  border-bottom: none;
+  font-weight: 700;
+}
+
+.past-row td {
+  padding: 0 0 0.6rem 1.1em;
+}
+
+.past-list {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  list-style: none;
+  border-left: 2px solid var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  white-space: normal;
+  text-align: left;
+}
+
+.past-list li {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr;
+  gap: 0 0.75rem;
+}
+
+.past-list .past-from {
+  grid-column: 2;
+  font-size: 0.8rem;
+}
+
+.past-list li.is-current {
+  font-weight: 700;
+}
+
+.history-table .past-row td:last-child {
+  text-align: left;
+  white-space: normal;
+}
+
+/* Lead gen: session summary */
+.session-summary {
+  gap: 1.25rem;
+  border-width: 2px;
+}
+
+.session-summary h2 {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 500;
+  text-align: center;
+}
+
+.summary-when {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem 1rem;
+  text-align: center;
+}
+
+.summary-grid .summary-main {
+  grid-column: 1 / -1;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--ink);
+}
+
+.summary-grid .summary-main .stat-num {
+  font-size: 3rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-paused {
+  margin: 0;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.form-status {
+  margin: 0;
+  font-size: 0.9rem;
+  min-height: 1.2em;
+}
+
+.form-status:empty {
+  display: none;
+}
+
+/* Lead gen: totals under the session summary */
+.totals-table {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 1px solid var(--ink);
+  font-size: 0.95rem;
+}
+
+.totals-table caption {
+  padding: 1rem 0 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  text-align: left;
+}
+
+.totals-table th,
+.totals-table td {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--ink);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.totals-table thead th {
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.totals-table tbody th {
+  text-align: left;
+  font-weight: 500;
+}
+
+.totals-table td {
+  font-weight: 700;
+  width: 24%;
+}
+
+/* Target column: lighter, so the leads beside it stand out */
+.totals-table td:last-child {
+  font-weight: 400;
+}
+
+.totals-table td.hit-target::before {
+  content: "\2713\00a0";
 }

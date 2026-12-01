@@ -7,24 +7,83 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=2">
+  <!-- Anything marked hidden (like the Start card once a session starts) stays hidden -->
+  <style>[hidden] { display: none !important; }</style>
 </head>
 <body>
   <main class="page">
     <h1 class="title">lead gen</h1>
 
-    <section class="card stats" aria-label="Lead stats">
+    <!-- After ending: how the session went -->
+    <section class="card session-summary" id="session-summary" hidden aria-labelledby="summary-title">
+      <div>
+        <h2 id="summary-title">Session summary</h2>
+        <p class="summary-when" id="summary-when"></p>
+      </div>
+      <div class="summary-grid">
+        <div class="stat summary-main">
+          <span class="stat-num" id="sum-time">0:00</span>
+          <span class="stat-label">Time spent</span>
+        </div>
+        <div class="stat">
+          <span class="stat-num" id="sum-total">0</span>
+          <span class="stat-label">Total leads</span>
+        </div>
+        <div class="stat">
+          <span class="stat-num" id="sum-rate">0</span>
+          <span class="stat-label">Leads per hour</span>
+        </div>
+        <div class="stat">
+          <span class="stat-num" id="sum-unique">0</span>
+          <span class="stat-label">Unique leads</span>
+        </div>
+        <div class="stat">
+          <span class="stat-num" id="sum-recycled">0</span>
+          <span class="stat-label">Recycled leads</span>
+        </div>
+      </div>
+      <p class="summary-paused" id="sum-paused" hidden></p>
+
+      <!-- Totals including this session -->
+      <table class="totals-table">
+        <caption>Your totals</caption>
+        <thead>
+          <tr><th scope="col"><span class="visually-hidden">Period</span></th><th scope="col">Time spent</th><th scope="col">Leads</th><th scope="col">Target</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Today</th><td id="tot-time-day"></td><td id="tot-leads-day"></td><td id="tot-target-day"></td></tr>
+          <tr><th scope="row">This week</th><td id="tot-time-week"></td><td id="tot-leads-week"></td><td id="tot-target-week"></td></tr>
+          <tr><th scope="row">This month</th><td id="tot-time-month"></td><td id="tot-leads-month"></td><td id="tot-target-month"></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- Step 1: start a session -->
+    <section class="card session-start" id="session-start">
+      <h2 id="start-title">Start a session</h2>
+      <p>The timer starts when you click Start. You can pause or end it at any time.</p>
+      <button type="button" class="submit-btn" id="start-btn">Start</button>
+    </section>
+
+    <!-- Step 2: the full page, shown once a session starts -->
+    <div class="session-body" id="session-body" hidden>
+    <section class="card stats stats-grid" aria-label="Lead stats">
       <div class="stat">
-        <span class="stat-num">12</span>
-        <span class="stat-label">Leads today</span>
+        <span class="stat-num" id="unique-today">9</span>
+        <span class="stat-label">Unique leads today</span>
       </div>
       <div class="stat">
-        <span class="stat-num">47</span>
-        <span class="stat-label">Leads this week</span>
+        <span class="stat-num" id="recycled-today">3</span>
+        <span class="stat-label">Recycled leads today</span>
       </div>
       <div class="stat">
-        <span class="stat-num">183</span>
-        <span class="stat-label">Leads this month</span>
+        <span class="stat-num" id="unique-week">34</span>
+        <span class="stat-label">Unique leads this week</span>
+      </div>
+      <div class="stat">
+        <span class="stat-num" id="recycled-week">13</span>
+        <span class="stat-label">Recycled leads this week</span>
       </div>
     </section>
 
@@ -62,8 +121,24 @@
         <strong>&#9888;</strong> Email drafted 2 days ago for &ldquo;mat@youvmerch.com&rdquo;
       </p>
 
+      <p class="form-status" id="form-status" role="status"></p>
+
       <button type="submit" class="submit-btn">Submit</button>
     </form>
+    </div>
+
+    <!-- Session controls, under the working card (outside it, so they still
+         work while the page above is paused) -->
+    <section class="card session-controls" id="session-bar" hidden aria-label="Session">
+      <div class="session-time">
+        <span class="session-label" id="session-label">Session</span>
+        <span class="session-clock" id="session-clock" role="timer" aria-live="off">0:00</span>
+      </div>
+      <div class="session-actions">
+        <button type="button" class="pause-btn" id="pause-btn">Pause</button>
+        <button type="button" class="end-btn" id="end-btn">End</button>
+      </div>
+    </section>
 
     <nav class="menu">
       <ul>
@@ -73,6 +148,156 @@
   </main>
 
   <script>
+    // ---- Session: start, pause/resume, end, with a timer ----
+    // The timer counts only time spent working: paused time doesn't count.
+    const startCard = document.getElementById('session-start');
+    const body = document.getElementById('session-body');
+    const bar = document.getElementById('session-bar');
+    const clock = document.getElementById('session-clock');
+    const label = document.getElementById('session-label');
+    const pauseBtn = document.getElementById('pause-btn');
+
+    let worked = 0;        // ms worked before the current stretch
+    let stretchStart = null; // when the current stretch began (null while paused)
+    let ticker = null;
+    let startedAt = null;  // when Start was clicked
+    let tally = { unique: 0, recycled: 0 }; // leads submitted this session
+
+    // Mock totals from before this visit: time spent on lead gen (ms) and
+    // leads for this month. Today's and this week's leads come from the
+    // stats at the top. Each finished session adds its time here.
+    const hour = 3600000;
+    const timeSpent = { day: 1.2 * hour, week: 9.67 * hour, month: 38.25 * hour };
+    let monthLeads = 183;
+
+    // Target: 80 leads per working day (Monday to Friday), so 400 a week,
+    // and 80 times the number of weekdays in this month
+    const dailyTarget = 80;
+    function weekdaysThisMonth() {
+      const now = new Date();
+      const d = new Date(now.getFullYear(), now.getMonth(), 1);
+      let n = 0;
+      for (; d.getMonth() === now.getMonth(); d.setDate(d.getDate() + 1)) {
+        if (d.getDay() !== 0 && d.getDay() !== 6) n++;
+      }
+      return n;
+    }
+    const targets = { day: dailyTarget, week: dailyTarget * 5, month: dailyTarget * weekdaysThisMonth() };
+
+    // 1h 12m, or 12m under an hour, or 45s under a minute
+    function formatLong(ms) {
+      const mins = Math.floor(ms / 60000);
+      if (mins < 1) return `${Math.floor(ms / 1000)}s`;
+      const h = Math.floor(mins / 60);
+      return h ? `${h}h ${mins % 60}m` : `${mins}m`;
+    }
+
+    function elapsed() {
+      return worked + (stretchStart ? Date.now() - stretchStart : 0);
+    }
+
+    // 0:42, 12:05, 1:03:09
+    function format(ms) {
+      const total = Math.floor(ms / 1000);
+      const h = Math.floor(total / 3600);
+      const m = Math.floor((total % 3600) / 60);
+      const s = String(total % 60).padStart(2, '0');
+      return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+    }
+
+    function draw() {
+      clock.textContent = format(elapsed());
+    }
+
+    function start() {
+      worked = 0;
+      stretchStart = Date.now();
+      startedAt = new Date();
+      tally = { unique: 0, recycled: 0 };
+      document.getElementById('form-status').textContent = '';
+      startCard.hidden = true;
+      document.getElementById('session-summary').hidden = true;
+      body.hidden = false;
+      body.classList.remove('is-paused');
+      body.inert = false;
+      bar.hidden = false;
+      pauseBtn.textContent = 'Pause';
+      label.textContent = 'Session';
+      bar.classList.remove('is-paused');
+      draw();
+      ticker = setInterval(draw, 250);
+    }
+
+    function togglePause() {
+      if (stretchStart) {
+        worked += Date.now() - stretchStart;
+        stretchStart = null;
+        pauseBtn.textContent = 'Resume';
+        label.textContent = 'Paused';
+        bar.classList.add('is-paused');
+        body.classList.add('is-paused');
+        body.inert = true;
+      } else {
+        stretchStart = Date.now();
+        pauseBtn.textContent = 'Pause';
+        label.textContent = 'Session';
+        bar.classList.remove('is-paused');
+        body.classList.remove('is-paused');
+        body.inert = false;
+      }
+      draw();
+    }
+
+    function end() {
+      clearInterval(ticker);
+      // Back to "Start a session", with a summary of this session above it
+      const spent = elapsed();
+      const ended = new Date();
+      const total = tally.unique + tally.recycled;
+      const hours = spent / 3600000;
+      const clockTime = (d) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+      document.getElementById('summary-when').textContent =
+        `${startedAt.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} · ${clockTime(startedAt)} – ${clockTime(ended)}`;
+      document.getElementById('sum-time').textContent = format(spent);
+      document.getElementById('sum-total').textContent = total;
+      document.getElementById('sum-unique').textContent = tally.unique;
+      document.getElementById('sum-recycled').textContent = tally.recycled;
+      // Leads per hour, once there's at least a minute to go on
+      document.getElementById('sum-rate').textContent =
+        spent >= 60000 ? (total / hours).toFixed(total / hours < 10 ? 1 : 0) : '–';
+      const pausedMs = ended - startedAt - spent;
+      const pausedNote = document.getElementById('sum-paused');
+      pausedNote.hidden = pausedMs < 1000;
+      pausedNote.textContent = `Paused for ${format(pausedMs)} (not counted in time spent).`;
+      // Totals for today, this week and this month, including this session
+      timeSpent.day += spent;
+      timeSpent.week += spent;
+      timeSpent.month += spent;
+      const num = (id) => Number(document.getElementById(id).textContent);
+      const leads = {
+        day: num('unique-today') + num('recycled-today'),
+        week: num('unique-week') + num('recycled-week'),
+        month: monthLeads,
+      };
+      ['day', 'week', 'month'].forEach((k) => {
+        document.getElementById(`tot-time-${k}`).textContent = formatLong(timeSpent[k]);
+        document.getElementById(`tot-leads-${k}`).textContent = leads[k];
+        document.getElementById(`tot-target-${k}`).textContent = targets[k];
+        document.getElementById(`tot-leads-${k}`).classList.toggle('hit-target', leads[k] >= targets[k]);
+      });
+      document.getElementById('session-summary').hidden = false;
+      document.getElementById('start-title').textContent = 'Start a new session';
+      stretchStart = null;
+      body.hidden = true;
+      bar.hidden = true;
+      startCard.hidden = false;
+      window.scrollTo(0, 0);
+    }
+
+    document.getElementById('start-btn').addEventListener('click', start);
+    pauseBtn.addEventListener('click', togglePause);
+    document.getElementById('end-btn').addEventListener('click', end);
+
     const list = document.getElementById('email-list');
 
     // Tour / Show / No shows: pick one.
@@ -86,8 +311,53 @@
       });
     });
 
-    // Mock only: submit does nothing.
-    document.getElementById('lead-form').addEventListener('submit', (e) => e.preventDefault());
+    // ---- Submitting a lead ----
+    // Mock only: a lead is "recycled" if any of its emails is already on
+    // file (a few made-up ones, plus anything entered on this page so far);
+    // otherwise it's "unique". Nothing is saved anywhere.
+    const onFile = new Set([
+      'roster@brightlinemgmt.example',
+      'booking@neonharbor.example',
+      'mgmt@lowtidekids.example',
+      'mat@youvmerch.com',
+    ]);
+    const form = document.getElementById('lead-form');
+    const formStatus = document.getElementById('form-status');
+
+    function bump(id) {
+      const el = document.getElementById(id);
+      el.textContent = Number(el.textContent) + 1;
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const artist = form.elements.artist.value.trim();
+      const emails = [...list.querySelectorAll('input')].map((i) => i.value.trim().toLowerCase()).filter(Boolean);
+      if (!artist || !emails.length) {
+        formStatus.textContent = 'Add an artist name and at least one email.';
+        return;
+      }
+      const recycled = emails.some((em) => onFile.has(em));
+      emails.forEach((em) => onFile.add(em));
+      const kind = recycled ? 'recycled' : 'unique';
+      tally[kind] += 1;
+      bump(`${kind}-today`);
+      bump(`${kind}-week`);
+      monthLeads += 1;
+      formStatus.textContent = `Saved ${artist} as a ${kind} lead.`;
+
+      // Clear the form for the next lead
+      form.elements.artist.value = '';
+      list.querySelectorAll('.email-row').forEach((row, i) => {
+        if (i === 0) row.querySelector('input').value = '';
+        else row.remove();
+      });
+      showBtns.forEach((b) => {
+        b.classList.remove('is-active');
+        b.setAttribute('aria-pressed', 'false');
+      });
+      form.elements.artist.focus();
+    });
 
     function renumber() {
       list.querySelectorAll('input').forEach((input, i) => {
