@@ -111,15 +111,6 @@
           <button type="button" class="add-btn add-email">+ Add another email</button>
         </div>
 
-        <div class="field">
-          <span>Shows</span>
-          <div class="choice-btns show-type">
-            <button type="button" class="source-btn" aria-pressed="false">Tour</button>
-            <button type="button" class="source-btn" aria-pressed="false">Show</button>
-            <button type="button" class="source-btn" aria-pressed="false">No shows</button>
-          </div>
-        </div>
-
         <p class="form-warning" role="alert">
           <strong>&#9888;</strong> Email drafted 2 days ago for &ldquo;mat@youvmerch.com&rdquo;
         </p>
@@ -327,17 +318,6 @@
       const list = form.querySelector('.email-list');
       const formStatus = form.querySelector('.form-status');
 
-      // Tour / Show / No shows: pick one.
-      const showBtns = form.querySelectorAll('.show-type button');
-      showBtns.forEach((btn) => {
-        btn.addEventListener('click', () => {
-          showBtns.forEach((b) => {
-            b.classList.toggle('is-active', b === btn);
-            b.setAttribute('aria-pressed', b === btn);
-          });
-        });
-      });
-
       function renumber() {
         list.querySelectorAll('input').forEach((input, i) => {
           input.setAttribute('aria-label', `Email ${i + 1}`);
@@ -400,17 +380,12 @@
           if (i === 0) row.querySelector('input').value = '';
           else row.remove();
         });
-        showBtns.forEach((b) => {
-          b.classList.remove('is-active');
-          b.setAttribute('aria-pressed', 'false');
-        });
         form.elements.artist.focus();
       });
     }
 
-    // Instagram: no Shows buttons, and a field for the artist's handle
+    // Instagram: a field for the artist's handle
     function instagramOnly(form) {
-      form.querySelector('.show-type').closest('.field').remove();
       const field = document.createElement('label');
       field.className = 'field';
       field.innerHTML = '<span>Instagram handle</span>' +
