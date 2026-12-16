@@ -1311,3 +1311,22 @@ body {
 }
 
 .portal-invoice .num { padding-left: 0.6rem; }
+
+/* Lead gen: four source tabs, two per row */
+.source-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.source-tabs .source-btn.is-active { cursor: default; }
+
+.lead-form-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 500;
+}
+
+#lead-forms {
+  width: 100%;
+  max-width: 28rem;
+}

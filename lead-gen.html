@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=2">
+  <link rel="stylesheet" href="styles.css?v=3">
   <!-- Anything marked hidden (like the Start card once a session starts) stays hidden -->
   <style>[hidden] { display: none !important; }</style>
 </head>
@@ -87,44 +87,48 @@
       </div>
     </section>
 
-    <div class="source-btns">
-      <button type="button" class="source-btn">Jarvis</button>
-      <button type="button" class="source-btn is-active" aria-pressed="true">Instagram</button>
-    </div>
+    <!-- Where the leads come from. Each tab has its own form (all the same);
+         switching tabs keeps what's typed in the others. -->
+    <div class="source-btns source-tabs" id="source-tabs" role="tablist" aria-label="Lead source"></div>
+    <div id="lead-forms"></div>
 
-    <form class="card" id="lead-form" novalidate>
-      <label class="field">
-        <span>Artist name</span>
-        <input type="text" name="artist" autocomplete="off" required>
-      </label>
+    <template id="lead-form-template">
+      <form class="card lead-form" novalidate>
+        <h2 class="lead-form-title"></h2>
 
-      <div class="field">
-        <span>Email</span>
-        <div id="email-list" class="email-list">
-          <div class="email-row">
-            <input type="email" name="email" aria-label="Email 1" required>
+        <label class="field">
+          <span>Artist name</span>
+          <input type="text" name="artist" autocomplete="off" required>
+        </label>
+
+        <div class="field">
+          <span>Email</span>
+          <div class="email-list">
+            <div class="email-row">
+              <input type="email" name="email" aria-label="Email 1" required>
+            </div>
+          </div>
+          <button type="button" class="add-btn add-email">+ Add another email</button>
+        </div>
+
+        <div class="field">
+          <span>Shows</span>
+          <div class="choice-btns show-type">
+            <button type="button" class="source-btn" aria-pressed="false">Tour</button>
+            <button type="button" class="source-btn" aria-pressed="false">Show</button>
+            <button type="button" class="source-btn" aria-pressed="false">No shows</button>
           </div>
         </div>
-        <button type="button" class="add-btn" id="add-email">+ Add another email</button>
-      </div>
 
-      <div class="field">
-        <span>Shows</span>
-        <div class="choice-btns" id="show-type">
-          <button type="button" class="source-btn" aria-pressed="false">Tour</button>
-          <button type="button" class="source-btn" aria-pressed="false">Show</button>
-          <button type="button" class="source-btn" aria-pressed="false">No shows</button>
-        </div>
-      </div>
+        <p class="form-warning" role="alert">
+          <strong>&#9888;</strong> Email drafted 2 days ago for &ldquo;mat@youvmerch.com&rdquo;
+        </p>
 
-      <p class="form-warning" role="alert">
-        <strong>&#9888;</strong> Email drafted 2 days ago for &ldquo;mat@youvmerch.com&rdquo;
-      </p>
+        <p class="form-status" role="status"></p>
 
-      <p class="form-status" id="form-status" role="status"></p>
-
-      <button type="submit" class="submit-btn">Submit</button>
-    </form>
+        <button type="submit" class="submit-btn">Submit</button>
+      </form>
+    </template>
     </div>
 
     <!-- Session controls, under the working card (outside it, so they still
@@ -214,7 +218,7 @@
       stretchStart = Date.now();
       startedAt = new Date();
       tally = { unique: 0, recycled: 0 };
-      document.getElementById('form-status').textContent = '';
+      document.querySelectorAll('.lead-form .form-status').forEach((p) => { p.textContent = ''; });
       startCard.hidden = true;
       document.getElementById('session-summary').hidden = true;
       body.hidden = false;
@@ -298,96 +302,133 @@
     pauseBtn.addEventListener('click', togglePause);
     document.getElementById('end-btn').addEventListener('click', end);
 
-    const list = document.getElementById('email-list');
+    // ---- Lead sources: one tab and one form each ----
+    const SOURCES = ['Instagram', 'Similar Artists', 'A&R', 'Online Store'];
 
-    // Tour / Show / No shows: pick one.
-    const showBtns = document.querySelectorAll('#show-type button');
-    showBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        showBtns.forEach((b) => {
-          b.classList.toggle('is-active', b === btn);
-          b.setAttribute('aria-pressed', b === btn);
-        });
-      });
-    });
-
-    // ---- Submitting a lead ----
     // Mock only: a lead is "recycled" if any of its emails is already on
-    // file (a few made-up ones, plus anything entered on this page so far);
-    // otherwise it's "unique". Nothing is saved anywhere.
+    // file (a few made-up ones, plus anything entered on this page so far,
+    // from any tab); otherwise it's "unique". Nothing is saved anywhere.
     const onFile = new Set([
       'roster@brightlinemgmt.example',
       'booking@neonharbor.example',
       'mgmt@lowtidekids.example',
       'mat@youvmerch.com',
     ]);
-    const form = document.getElementById('lead-form');
-    const formStatus = document.getElementById('form-status');
 
     function bump(id) {
       const el = document.getElementById(id);
       el.textContent = Number(el.textContent) + 1;
     }
 
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const artist = form.elements.artist.value.trim();
-      const emails = [...list.querySelectorAll('input')].map((i) => i.value.trim().toLowerCase()).filter(Boolean);
-      if (!artist || !emails.length) {
-        formStatus.textContent = 'Add an artist name and at least one email.';
-        return;
+    function setupForm(form, source) {
+      const list = form.querySelector('.email-list');
+      const formStatus = form.querySelector('.form-status');
+
+      // Tour / Show / No shows: pick one.
+      const showBtns = form.querySelectorAll('.show-type button');
+      showBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          showBtns.forEach((b) => {
+            b.classList.toggle('is-active', b === btn);
+            b.setAttribute('aria-pressed', b === btn);
+          });
+        });
+      });
+
+      function renumber() {
+        list.querySelectorAll('input').forEach((input, i) => {
+          input.setAttribute('aria-label', `Email ${i + 1}`);
+        });
       }
-      const recycled = emails.some((em) => onFile.has(em));
-      emails.forEach((em) => onFile.add(em));
-      const kind = recycled ? 'recycled' : 'unique';
-      tally[kind] += 1;
-      bump(`${kind}-today`);
-      bump(`${kind}-week`);
-      monthLeads += 1;
-      formStatus.textContent = `Saved ${artist} as a ${kind} lead.`;
 
-      // Clear the form for the next lead
-      form.elements.artist.value = '';
-      list.querySelectorAll('.email-row').forEach((row, i) => {
-        if (i === 0) row.querySelector('input').value = '';
-        else row.remove();
-      });
-      showBtns.forEach((b) => {
-        b.classList.remove('is-active');
-        b.setAttribute('aria-pressed', 'false');
-      });
-      form.elements.artist.focus();
-    });
+      form.querySelector('.add-email').addEventListener('click', () => {
+        const row = document.createElement('div');
+        row.className = 'email-row';
 
-    function renumber() {
-      list.querySelectorAll('input').forEach((input, i) => {
-        input.setAttribute('aria-label', `Email ${i + 1}`);
+        const input = document.createElement('input');
+        input.type = 'email';
+        input.name = 'email';
+
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'remove-btn';
+        remove.textContent = '×';
+        remove.setAttribute('aria-label', 'Remove email');
+        remove.addEventListener('click', () => {
+          row.remove();
+          renumber();
+        });
+
+        row.append(input, remove);
+        list.append(row);
+        renumber();
+        input.focus();
+      });
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const artist = form.elements.artist.value.trim();
+        const emails = [...list.querySelectorAll('input')].map((i) => i.value.trim().toLowerCase()).filter(Boolean);
+        if (!artist || !emails.length) {
+          formStatus.textContent = 'Add an artist name and at least one email.';
+          return;
+        }
+        const recycled = emails.some((em) => onFile.has(em));
+        emails.forEach((em) => onFile.add(em));
+        const kind = recycled ? 'recycled' : 'unique';
+        tally[kind] += 1;
+        bump(`${kind}-today`);
+        bump(`${kind}-week`);
+        monthLeads += 1;
+        formStatus.textContent = `Saved ${artist} as a ${kind} lead (${source}).`;
+
+        // Clear the form for the next lead
+        form.elements.artist.value = '';
+        list.querySelectorAll('.email-row').forEach((row, i) => {
+          if (i === 0) row.querySelector('input').value = '';
+          else row.remove();
+        });
+        showBtns.forEach((b) => {
+          b.classList.remove('is-active');
+          b.setAttribute('aria-pressed', 'false');
+        });
+        form.elements.artist.focus();
       });
     }
 
-    document.getElementById('add-email').addEventListener('click', () => {
-      const row = document.createElement('div');
-      row.className = 'email-row';
+    const template = document.getElementById('lead-form-template');
+    const tabBar = document.getElementById('source-tabs');
+    const formsBox = document.getElementById('lead-forms');
 
-      const input = document.createElement('input');
-      input.type = 'email';
-      input.name = 'email';
+    const tabs = SOURCES.map((name, i) => {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = 'source-btn';
+      tab.textContent = name;
+      tab.setAttribute('role', 'tab');
+      tab.id = `tab-${i}`;
 
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.className = 'remove-btn';
-      remove.textContent = '×';
-      remove.setAttribute('aria-label', 'Remove email');
-      remove.addEventListener('click', () => {
-        row.remove();
-        renumber();
-      });
+      const form = template.content.firstElementChild.cloneNode(true);
+      form.querySelector('.lead-form-title').textContent = name;
+      form.setAttribute('role', 'tabpanel');
+      form.setAttribute('aria-labelledby', tab.id);
+      setupForm(form, name);
 
-      row.append(input, remove);
-      list.append(row);
-      renumber();
-      input.focus();
+      tab.addEventListener('click', () => select(i));
+      tabBar.append(tab);
+      formsBox.append(form);
+      return { tab, form };
     });
+
+    function select(index) {
+      tabs.forEach(({ tab, form }, i) => {
+        const on = i === index;
+        tab.classList.toggle('is-active', on);
+        tab.setAttribute('aria-selected', on);
+        form.hidden = !on;
+      });
+    }
+    select(0);
   </script>
 </body>
 </html>
