@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=4">
   <!-- Anything marked hidden (like the Start card once a session starts) stays hidden -->
   <style>[hidden] { display: none !important; }</style>
 </head>
@@ -305,6 +305,9 @@
     // ---- Lead sources: one tab and one form each ----
     const SOURCES = ['Instagram', 'Similar Artists', 'A&R', 'Online Store'];
 
+    // Artists on our roster, for the Similar Artists tab (mock: the real list is much longer)
+    const ROSTER = ['Slackjaw', 'Clarion', 'TAGABOW'];
+
     // Mock only: a lead is "recycled" if any of its emails is already on
     // file (a few made-up ones, plus anything entered on this page so far,
     // from any tab); otherwise it's "unique". Nothing is saved anywhere.
@@ -369,6 +372,12 @@
         e.preventDefault();
         const artist = form.elements.artist.value.trim();
         const emails = [...list.querySelectorAll('input')].map((i) => i.value.trim().toLowerCase()).filter(Boolean);
+        const roster = form.elements.roster ? form.elements.roster.value : '';
+        if (form.elements.roster && !roster) {
+          formStatus.textContent = 'Choose the roster artist these leads are similar to.';
+          form.elements.roster.focus();
+          return;
+        }
         if (!artist || !emails.length) {
           formStatus.textContent = 'Add an artist name and at least one email.';
           return;
@@ -380,7 +389,9 @@
         bump(`${kind}-today`);
         bump(`${kind}-week`);
         monthLeads += 1;
-        formStatus.textContent = `Saved ${artist} as a ${kind} lead (${source}).`;
+        formStatus.textContent = roster
+          ? `Saved ${artist} as a ${kind} lead (${source}, similar to ${roster}).`
+          : `Saved ${artist} as a ${kind} lead (${source}).`;
 
         // Clear the form for the next lead
         form.elements.artist.value = '';
@@ -407,6 +418,21 @@
       form.querySelector('input[name="artist"]').closest('.field').after(field);
     }
 
+    // Similar Artists: pick the roster artist the new leads are similar to
+    function similarArtistsOnly(form) {
+      const field = document.createElement('label');
+      field.className = 'field';
+      const label = document.createElement('span');
+      label.textContent = 'Similar to (artist on our roster)';
+      const select = document.createElement('select');
+      select.name = 'roster';
+      select.required = true;
+      select.append(new Option('Choose an artist', ''));
+      ROSTER.forEach((artist) => select.append(new Option(artist, artist)));
+      field.append(label, select);
+      form.querySelector('.lead-form-title').after(field);
+    }
+
     const template = document.getElementById('lead-form-template');
     const tabBar = document.getElementById('source-tabs');
     const formsBox = document.getElementById('lead-forms');
@@ -422,6 +448,7 @@
       const form = template.content.firstElementChild.cloneNode(true);
       form.querySelector('.lead-form-title').textContent = name;
       if (name === 'Instagram') instagramOnly(form);
+      if (name === 'Similar Artists') similarArtistsOnly(form);
       form.setAttribute('role', 'tabpanel');
       form.setAttribute('aria-labelledby', tab.id);
       setupForm(form, name);
