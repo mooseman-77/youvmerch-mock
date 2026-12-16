@@ -367,6 +367,12 @@
           formStatus.textContent = 'Add an artist name and at least one email.';
           return;
         }
+        const typeBtns = form.querySelector('.lead-type');
+        const picked = typeBtns && typeBtns.querySelector('[aria-pressed="true"]');
+        if (typeBtns && !picked) {
+          formStatus.textContent = 'Choose Prospect or Local show.';
+          return;
+        }
         const recycled = emails.some((em) => onFile.has(em));
         emails.forEach((em) => onFile.add(em));
         const kind = recycled ? 'recycled' : 'unique';
@@ -374,9 +380,14 @@
         bump(`${kind}-today`);
         bump(`${kind}-week`);
         monthLeads += 1;
-        formStatus.textContent = roster
-          ? `Saved ${artist} as a ${kind} lead (${source}, similar to ${roster}).`
-          : `Saved ${artist} as a ${kind} lead (${source}).`;
+        const detail = roster ? `, similar to ${roster}` : picked ? `, ${picked.textContent.toLowerCase()}` : '';
+        formStatus.textContent = `Saved ${artist} as a ${kind} lead (${source}${detail}).`;
+        if (typeBtns) {
+          typeBtns.querySelectorAll('button').forEach((b) => {
+            b.classList.remove('is-active');
+            b.setAttribute('aria-pressed', 'false');
+          });
+        }
 
         // Clear the form for the next lead
         form.elements.artist.value = '';
@@ -404,6 +415,34 @@
       form.querySelector('.lead-form-title').after(field);
     }
 
+    // A&R: is this a prospect or a local show? Pick one.
+    function aAndROnly(form) {
+      const field = document.createElement('div');
+      field.className = 'field';
+      const label = document.createElement('span');
+      label.textContent = 'Type';
+      const btns = document.createElement('div');
+      btns.className = 'choice-btns lead-type';
+      btns.setAttribute('role', 'group');
+      btns.setAttribute('aria-label', 'Type');
+      ['Prospect', 'Local show'].forEach((text) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'source-btn';
+        btn.textContent = text;
+        btn.setAttribute('aria-pressed', 'false');
+        btn.addEventListener('click', () => {
+          btns.querySelectorAll('button').forEach((b) => {
+            b.classList.toggle('is-active', b === btn);
+            b.setAttribute('aria-pressed', b === btn);
+          });
+        });
+        btns.append(btn);
+      });
+      field.append(label, btns);
+      form.querySelector('.form-status').before(field);
+    }
+
     const template = document.getElementById('lead-form-template');
     const tabBar = document.getElementById('source-tabs');
     const formsBox = document.getElementById('lead-forms');
@@ -419,6 +458,7 @@
       const form = template.content.firstElementChild.cloneNode(true);
       form.querySelector('.lead-form-title').textContent = name;
       if (name === 'Similar Artists') similarArtistsOnly(form);
+      if (name === 'A&R') aAndROnly(form);
       form.setAttribute('role', 'tabpanel');
       form.setAttribute('aria-labelledby', tab.id);
       setupForm(form, name);
