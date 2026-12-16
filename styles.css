@@ -1417,3 +1417,27 @@ body {
 .dm-list li.is-done .dm-who { opacity: 0.45; text-decoration: line-through; }
 
 .dm-empty { margin: 0; font-size: 0.9rem; }
+
+/* Session summary: one card each for the session, lead gen and DMs */
+.summary-stack {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* DM queue rows: two buttons side by side */
+.dm-actions {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 0.4rem;
+}
+
+.dm-delete:hover { color: var(--bg); background: var(--ink); }
+
+@media (max-width: 480px) {
+  .dm-list li { flex-direction: column; align-items: stretch; }
+  .dm-actions .dm-btn { flex: 1; }
+}
+
+.summary-grid .summary-main:only-child { border-bottom: 0; padding-bottom: 0; }

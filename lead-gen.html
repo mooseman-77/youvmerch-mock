@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
   <!-- Anything marked hidden (like the Start card once a session starts) stays hidden -->
   <style>[hidden] { display: none !important; }</style>
 </head>
@@ -21,10 +21,10 @@
       <button type="button" class="source-btn" role="tab" id="tab-dm" data-view="dm">DM Queue</button>
     </nav>
 
-    <div class="view" id="view-leadgen" role="tabpanel" aria-labelledby="tab-leadgen">
-
-    <!-- After ending: how the session went -->
-    <section class="card session-summary" id="session-summary" hidden aria-labelledby="summary-title">
+    <!-- After ending: how the session went. One session covers both
+         Lead Gen and DM Queue; their stats are in separate cards. -->
+    <div class="summary-stack" id="session-summary" hidden>
+    <section class="card session-summary" aria-labelledby="summary-title">
       <div>
         <h2 id="summary-title">Session summary</h2>
         <p class="summary-when" id="summary-when"></p>
@@ -34,6 +34,13 @@
           <span class="stat-num" id="sum-time">0:00</span>
           <span class="stat-label">Time spent</span>
         </div>
+      </div>
+      <p class="summary-paused" id="sum-paused" hidden></p>
+    </section>
+
+    <section class="card session-summary" aria-labelledby="summary-leads-title">
+      <h2 id="summary-leads-title">Lead gen</h2>
+      <div class="summary-grid">
         <div class="stat">
           <span class="stat-num" id="sum-total">0</span>
           <span class="stat-label">Total leads</span>
@@ -51,7 +58,6 @@
           <span class="stat-label">Recycled leads</span>
         </div>
       </div>
-      <p class="summary-paused" id="sum-paused" hidden></p>
 
       <!-- Totals including this session -->
       <table class="totals-table">
@@ -67,6 +73,29 @@
       </table>
     </section>
 
+    <section class="card session-summary" aria-labelledby="summary-dm-title">
+      <h2 id="summary-dm-title">DM queue</h2>
+      <div class="summary-grid">
+        <div class="stat">
+          <span class="stat-num" id="sum-dms">0</span>
+          <span class="stat-label">DMs sent</span>
+        </div>
+        <div class="stat">
+          <span class="stat-num" id="sum-dm-rate">0</span>
+          <span class="stat-label">DMs per hour</span>
+        </div>
+        <div class="stat">
+          <span class="stat-num" id="sum-removed">0</span>
+          <span class="stat-label">Removed from queue</span>
+        </div>
+        <div class="stat">
+          <span class="stat-num" id="sum-dms-today">0</span>
+          <span class="stat-label">DMs sent today</span>
+        </div>
+      </div>
+    </section>
+    </div>
+
     <!-- Step 1: start a session -->
     <section class="card session-start" id="session-start">
       <h2 id="start-title">Start a session</h2>
@@ -74,6 +103,7 @@
       <button type="button" class="submit-btn" id="start-btn">Start</button>
     </section>
 
+    <div class="view" id="view-leadgen" role="tabpanel" aria-labelledby="tab-leadgen">
     <!-- Step 2: the full page, shown once a session starts -->
     <div class="session-body" id="session-body" hidden>
     <section class="card stats stats-grid" aria-label="Lead stats">
@@ -135,7 +165,25 @@
     </template>
     </div>
 
-    <!-- Session controls, under the working card (outside it, so they still
+
+    </div>
+
+    <!-- DM Queue: artists to DM, grouped by where the lead came from -->
+    <div class="view" id="view-dm" role="tabpanel" aria-labelledby="tab-dm" hidden>
+      <!-- Shown once a session starts, like the lead gen forms -->
+      <div class="session-body" id="dm-body" hidden>
+        <section class="card stats dm-stats" aria-label="DM stats">
+          <div class="stat">
+            <span class="stat-num" id="dms-today">14</span>
+            <span class="stat-label">DMs sent today</span>
+          </div>
+        </section>
+        <p class="dm-intro" id="dm-intro"></p>
+        <div id="dm-sections"></div>
+      </div>
+    </div>
+
+    <!-- Session controls, under whichever view is open (outside it, so they still
          work while the page above is paused) -->
     <section class="card session-controls" id="session-bar" hidden aria-label="Session">
       <div class="session-time">
@@ -148,14 +196,6 @@
       </div>
     </section>
 
-    </div>
-
-    <!-- DM Queue: artists to DM, grouped by where the lead came from -->
-    <div class="view" id="view-dm" role="tabpanel" aria-labelledby="tab-dm" hidden>
-      <p class="dm-intro" id="dm-intro"></p>
-      <div id="dm-sections"></div>
-    </div>
-
     <nav class="menu">
       <ul>
         <li><a href="index.html">&larr; Back</a></li>
@@ -167,7 +207,8 @@
     // ---- Session: start, pause/resume, end, with a timer ----
     // The timer counts only time spent working: paused time doesn't count.
     const startCard = document.getElementById('session-start');
-    const body = document.getElementById('session-body');
+    // The working parts of both views: shown, paused and hidden together
+    const bodies = [document.getElementById('session-body'), document.getElementById('dm-body')];
     const bar = document.getElementById('session-bar');
     const clock = document.getElementById('session-clock');
     const label = document.getElementById('session-label');
@@ -177,7 +218,7 @@
     let stretchStart = null; // when the current stretch began (null while paused)
     let ticker = null;
     let startedAt = null;  // when Start was clicked
-    let tally = { unique: 0, recycled: 0 }; // leads submitted this session
+    let tally = { unique: 0, recycled: 0, dms: 0, removed: 0 }; // this session's work
 
     // Mock totals from before this visit: time spent on lead gen (ms) and
     // leads for this month. Today's and this week's leads come from the
@@ -229,13 +270,15 @@
       worked = 0;
       stretchStart = Date.now();
       startedAt = new Date();
-      tally = { unique: 0, recycled: 0 };
+      tally = { unique: 0, recycled: 0, dms: 0, removed: 0 };
       document.querySelectorAll('.lead-form .form-status').forEach((p) => { p.textContent = ''; });
       startCard.hidden = true;
       document.getElementById('session-summary').hidden = true;
-      body.hidden = false;
-      body.classList.remove('is-paused');
-      body.inert = false;
+      bodies.forEach((b) => {
+        b.hidden = false;
+        b.classList.remove('is-paused');
+        b.inert = false;
+      });
       bar.hidden = false;
       pauseBtn.textContent = 'Pause';
       label.textContent = 'Session';
@@ -251,15 +294,19 @@
         pauseBtn.textContent = 'Resume';
         label.textContent = 'Paused';
         bar.classList.add('is-paused');
-        body.classList.add('is-paused');
-        body.inert = true;
+        bodies.forEach((b) => {
+          b.classList.add('is-paused');
+          b.inert = true;
+        });
       } else {
         stretchStart = Date.now();
         pauseBtn.textContent = 'Pause';
         label.textContent = 'Session';
         bar.classList.remove('is-paused');
-        body.classList.remove('is-paused');
-        body.inert = false;
+        bodies.forEach((b) => {
+          b.classList.remove('is-paused');
+          b.inert = false;
+        });
       }
       draw();
     }
@@ -301,10 +348,16 @@
         document.getElementById(`tot-target-${k}`).textContent = targets[k];
         document.getElementById(`tot-leads-${k}`).classList.toggle('hit-target', leads[k] >= targets[k]);
       });
+      // DM activity
+      document.getElementById('sum-dms').textContent = tally.dms;
+      document.getElementById('sum-dm-rate').textContent =
+        spent >= 60000 ? (tally.dms / hours).toFixed(tally.dms / hours < 10 ? 1 : 0) : '–';
+      document.getElementById('sum-removed').textContent = tally.removed;
+      document.getElementById('sum-dms-today').textContent = document.getElementById('dms-today').textContent;
       document.getElementById('session-summary').hidden = false;
       document.getElementById('start-title').textContent = 'Start a new session';
       stretchStart = null;
-      body.hidden = true;
+      bodies.forEach((b) => { b.hidden = true; });
       bar.hidden = true;
       startCard.hidden = false;
       window.scrollTo(0, 0);
@@ -502,13 +555,6 @@
       { name: 'Cherry Motel', handle: '', section: 'Online Store', added: daysAgo(3) },
     ];
 
-    function addedLabel(d) {
-      const days = Math.floor((Date.now() - d) / 86400000);
-      if (days < 1) return 'Added today';
-      if (days === 1) return 'Added yesterday';
-      return `Added ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
-    }
-
     function renderQueue() {
       const box = document.getElementById('dm-sections');
       box.replaceChildren();
@@ -551,34 +597,51 @@
             who.className = 'dm-who';
             const name = document.createElement('strong');
             name.textContent = artist.name;
-            who.append(name);
-            const meta = document.createElement('span');
-            meta.className = 'dm-meta';
+            const handle = document.createElement('span');
+            handle.className = 'dm-meta';
             if (artist.handle) {
-              const a = document.createElement('a');
-              a.href = `https://instagram.com/${encodeURIComponent(artist.handle)}`;
-              a.target = '_blank';
-              a.rel = 'noopener';
-              a.textContent = '@' + artist.handle;
-              meta.append(a, ' · ');
+              const link = document.createElement('a');
+              link.href = `https://instagram.com/${encodeURIComponent(artist.handle)}`;
+              link.target = '_blank';
+              link.rel = 'noopener';
+              link.textContent = '@' + artist.handle;
+              handle.append(link);
             } else {
-              meta.append('No handle · ');
+              handle.textContent = 'No handle';
             }
-            meta.append([artist.detail, addedLabel(artist.added)].filter(Boolean).join(' · '));
-            who.append(meta);
+            who.append(name, handle);
 
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'source-btn dm-btn';
-            btn.textContent = artist.done ? 'DMed ✓' : 'Mark as DMed';
-            btn.setAttribute('aria-pressed', !!artist.done);
-            btn.setAttribute('aria-label', `${artist.done ? 'Undo DMed for' : 'Mark as DMed:'} ${artist.name}`);
-            btn.addEventListener('click', () => {
+            const actions = document.createElement('div');
+            actions.className = 'dm-actions';
+
+            const sent = document.createElement('button');
+            sent.type = 'button';
+            sent.className = 'source-btn dm-btn';
+            sent.textContent = artist.done ? 'DMed ✓' : 'Mark as DMed';
+            sent.setAttribute('aria-pressed', !!artist.done);
+            sent.setAttribute('aria-label', `${artist.done ? 'Undo DMed for' : 'Mark as DMed:'} ${artist.name}`);
+            sent.addEventListener('click', () => {
               artist.done = !artist.done;
+              const step = artist.done ? 1 : -1;
+              tally.dms = Math.max(0, tally.dms + step);
+              const today = document.getElementById('dms-today');
+              today.textContent = Math.max(0, Number(today.textContent) + step);
               renderQueue();
             });
 
-            li.append(who, btn);
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'source-btn dm-btn dm-delete';
+            remove.textContent = 'Delete from Queue';
+            remove.setAttribute('aria-label', `Delete ${artist.name} from the queue`);
+            remove.addEventListener('click', () => {
+              dmQueue.splice(dmQueue.indexOf(artist), 1);
+              tally.removed += 1;
+              renderQueue();
+            });
+
+            actions.append(sent, remove);
+            li.append(who, actions);
             ul.append(li);
           });
           card.append(ul);
