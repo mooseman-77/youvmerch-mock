@@ -101,6 +101,11 @@
           <input type="text" name="artist" autocomplete="off" required>
         </label>
 
+        <label class="field">
+          <span>Instagram handle</span>
+          <input type="text" name="handle" placeholder="@handle" autocomplete="off" autocapitalize="off" spellcheck="false">
+        </label>
+
         <div class="field">
           <span>Email</span>
           <div class="email-list">
@@ -375,22 +380,13 @@
 
         // Clear the form for the next lead
         form.elements.artist.value = '';
-        if (form.elements.handle) form.elements.handle.value = '';
+        form.elements.handle.value = '';
         list.querySelectorAll('.email-row').forEach((row, i) => {
           if (i === 0) row.querySelector('input').value = '';
           else row.remove();
         });
         form.elements.artist.focus();
       });
-    }
-
-    // Instagram: a field for the artist's handle
-    function instagramOnly(form) {
-      const field = document.createElement('label');
-      field.className = 'field';
-      field.innerHTML = '<span>Instagram handle</span>' +
-        '<input type="text" name="handle" placeholder="@handle" autocomplete="off" autocapitalize="off" spellcheck="false">';
-      form.querySelector('input[name="artist"]').closest('.field').after(field);
     }
 
     // Similar Artists: pick the roster artist the new leads are similar to
@@ -422,7 +418,6 @@
 
       const form = template.content.firstElementChild.cloneNode(true);
       form.querySelector('.lead-form-title').textContent = name;
-      if (name === 'Instagram') instagramOnly(form);
       if (name === 'Similar Artists') similarArtistsOnly(form);
       form.setAttribute('role', 'tabpanel');
       form.setAttribute('aria-labelledby', tab.id);
