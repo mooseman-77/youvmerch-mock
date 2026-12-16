@@ -7,13 +7,21 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="styles.css?v=5">
   <!-- Anything marked hidden (like the Start card once a session starts) stays hidden -->
   <style>[hidden] { display: none !important; }</style>
 </head>
 <body>
   <main class="page">
     <h1 class="title">lead gen</h1>
+
+    <!-- Lead Gen (default) or DM Queue -->
+    <nav class="source-btns view-tabs" role="tablist" aria-label="View">
+      <button type="button" class="source-btn" role="tab" id="tab-leadgen" data-view="leadgen">Lead Gen</button>
+      <button type="button" class="source-btn" role="tab" id="tab-dm" data-view="dm">DM Queue</button>
+    </nav>
+
+    <div class="view" id="view-leadgen" role="tabpanel" aria-labelledby="tab-leadgen">
 
     <!-- After ending: how the session went -->
     <section class="card session-summary" id="session-summary" hidden aria-labelledby="summary-title">
@@ -139,6 +147,14 @@
         <button type="button" class="end-btn" id="end-btn">End</button>
       </div>
     </section>
+
+    </div>
+
+    <!-- DM Queue: artists to DM, grouped by where the lead came from -->
+    <div class="view" id="view-dm" role="tabpanel" aria-labelledby="tab-dm" hidden>
+      <p class="dm-intro" id="dm-intro"></p>
+      <div id="dm-sections"></div>
+    </div>
 
     <nav class="menu">
       <ul>
@@ -381,6 +397,12 @@
         bump(`${kind}-week`);
         monthLeads += 1;
         const detail = roster ? `, similar to ${roster}` : picked ? `, ${picked.textContent.toLowerCase()}` : '';
+        addToQueue({
+          name: artist,
+          handle: form.elements.handle.value.trim().replace(/^@+/, ''),
+          section: source === 'A&R' ? (picked.textContent === 'Prospect' ? 'Prospect' : 'Local Show') : source,
+          detail: roster ? `Similar to ${roster}` : '',
+        });
         formStatus.textContent = `Saved ${artist} as a ${kind} lead (${source}${detail}).`;
         if (typeBtns) {
           typeBtns.querySelectorAll('button').forEach((b) => {
@@ -443,6 +465,133 @@
       form.querySelector('.form-status').before(field);
     }
 
+    // ---- Lead Gen / DM Queue switcher ----
+    // The view is kept in the address (#dm-queue), so a refresh stays put.
+    function showView(view) {
+      document.querySelectorAll('.view-tabs button').forEach((b) => {
+        const on = b.dataset.view === view;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-selected', on);
+      });
+      document.getElementById('view-leadgen').hidden = view !== 'leadgen';
+      document.getElementById('view-dm').hidden = view !== 'dm';
+      const hash = view === 'dm' ? '#dm-queue' : '';
+      if (location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash);
+    }
+    document.querySelectorAll('.view-tabs button').forEach((b) => {
+      b.addEventListener('click', () => showView(b.dataset.view));
+    });
+
+    // ---- DM Queue ----
+    // Mock artists waiting for a DM. New leads from the forms join the
+    // matching section. A&R leads go under Prospect or Local Show.
+    const DM_SECTIONS = ['Instagram', 'Prospect', 'Local Show', 'Similar Artists', 'Online Store'];
+    const daysAgo = (n) => new Date(Date.now() - n * 86400000);
+    const dmQueue = [
+      { name: 'Velvet Static', handle: 'velvetstaticband', section: 'Instagram', added: daysAgo(0) },
+      { name: 'June Harbor', handle: 'juneharbormusic', section: 'Instagram', added: daysAgo(1) },
+      { name: 'Paper Lanterns', handle: 'paperlanterns.wav', section: 'Instagram', added: daysAgo(2) },
+      { name: 'Mild Fever', handle: 'mildfeverband', section: 'Prospect', added: daysAgo(1) },
+      { name: 'The Quiet Arcade', handle: 'thequietarcade', section: 'Prospect', added: daysAgo(3) },
+      { name: 'Sunroom Kids', handle: 'sunroomkids', section: 'Local Show', added: daysAgo(0), detail: 'Playing Friday' },
+      { name: 'Coyote Hours', handle: 'coyotehours', section: 'Local Show', added: daysAgo(2) },
+      { name: 'Glass Pony', handle: 'glassponyband', section: 'Similar Artists', added: daysAgo(0), detail: 'Similar to Clarion' },
+      { name: 'Loose Teeth', handle: 'looseteethtx', section: 'Similar Artists', added: daysAgo(1), detail: 'Similar to Slackjaw' },
+      { name: 'Haze Parade', handle: 'hazeparade', section: 'Similar Artists', added: daysAgo(4), detail: 'Similar to TAGABOW' },
+      { name: 'Northbound Static', handle: 'northboundstatic', section: 'Online Store', added: daysAgo(1), detail: 'Store on Bandcamp' },
+      { name: 'Cherry Motel', handle: '', section: 'Online Store', added: daysAgo(3) },
+    ];
+
+    function addedLabel(d) {
+      const days = Math.floor((Date.now() - d) / 86400000);
+      if (days < 1) return 'Added today';
+      if (days === 1) return 'Added yesterday';
+      return `Added ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+    }
+
+    function renderQueue() {
+      const box = document.getElementById('dm-sections');
+      box.replaceChildren();
+      const waiting = dmQueue.filter((a) => !a.done).length;
+      document.getElementById('dm-intro').textContent =
+        waiting ? `${waiting} artist${waiting === 1 ? '' : 's'} to DM` : 'All caught up. Nobody left to DM.';
+
+      DM_SECTIONS.forEach((section) => {
+        // Newest first, with the ones already DMed at the bottom
+        const items = dmQueue
+          .filter((a) => a.section === section)
+          .sort((a, b) => (Number(!!a.done) - Number(!!b.done)) || (b.added - a.added));
+        const left = items.filter((a) => !a.done).length;
+
+        const card = document.createElement('section');
+        card.className = 'card dm-section';
+        const head = document.createElement('header');
+        head.className = 'bucket-head';
+        const h2 = document.createElement('h2');
+        h2.textContent = section;
+        const count = document.createElement('span');
+        count.className = 'bucket-count';
+        count.textContent = `${left} to DM`;
+        head.append(h2, count);
+        card.append(head);
+
+        if (!items.length) {
+          const p = document.createElement('p');
+          p.className = 'dm-empty';
+          p.textContent = 'No artists here yet.';
+          card.append(p);
+        } else {
+          const ul = document.createElement('ul');
+          ul.className = 'dm-list';
+          items.forEach((artist) => {
+            const li = document.createElement('li');
+            li.classList.toggle('is-done', !!artist.done);
+
+            const who = document.createElement('div');
+            who.className = 'dm-who';
+            const name = document.createElement('strong');
+            name.textContent = artist.name;
+            who.append(name);
+            const meta = document.createElement('span');
+            meta.className = 'dm-meta';
+            if (artist.handle) {
+              const a = document.createElement('a');
+              a.href = `https://instagram.com/${encodeURIComponent(artist.handle)}`;
+              a.target = '_blank';
+              a.rel = 'noopener';
+              a.textContent = '@' + artist.handle;
+              meta.append(a, ' · ');
+            } else {
+              meta.append('No handle · ');
+            }
+            meta.append([artist.detail, addedLabel(artist.added)].filter(Boolean).join(' · '));
+            who.append(meta);
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'source-btn dm-btn';
+            btn.textContent = artist.done ? 'DMed ✓' : 'Mark as DMed';
+            btn.setAttribute('aria-pressed', !!artist.done);
+            btn.setAttribute('aria-label', `${artist.done ? 'Undo DMed for' : 'Mark as DMed:'} ${artist.name}`);
+            btn.addEventListener('click', () => {
+              artist.done = !artist.done;
+              renderQueue();
+            });
+
+            li.append(who, btn);
+            ul.append(li);
+          });
+          card.append(ul);
+        }
+        document.getElementById('dm-sections').append(card);
+      });
+    }
+
+    function addToQueue(lead) {
+      dmQueue.push({ ...lead, added: new Date() });
+      renderQueue();
+    }
+
     const template = document.getElementById('lead-form-template');
     const tabBar = document.getElementById('source-tabs');
     const formsBox = document.getElementById('lead-forms');
@@ -478,6 +627,8 @@
       });
     }
     select(0);
+    renderQueue();
+    showView(location.hash === '#dm-queue' ? 'dm' : 'leadgen');
   </script>
 </body>
 </html>
